@@ -76,11 +76,12 @@ class AutoEncoder(nn.Module):
         # Implement the function as described in the docstring.             #
         # Use sigmoid activations for f and g.                              #
         #####################################################################
-        out = inputs
+        encoded = torch.sigmoid(self.g(inputs))
+        decoded = torch.sigmoid(self.h(encoded))
         #####################################################################
         #                       END OF YOUR CODE                            #
         #####################################################################
-        return out
+        return decoded
 
 
 def train(model, lr, lamb, train_data, zero_train_data, valid_data, num_epoch):
