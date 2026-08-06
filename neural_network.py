@@ -5,6 +5,7 @@ import torch.nn.functional as F
 import torch.optim as optim
 import torch.utils.data
 import torch
+import matplotlib.pyplot as plt
 
 from utils import (
     load_valid_csv,
@@ -124,10 +125,12 @@ def train(model, lr, lamb, train_data, zero_train_data, valid_data, num_epoch):
             nan_mask = np.isnan(train_data[user_id].unsqueeze(0).numpy())
             target[nan_mask] = output[nan_mask]
 
-            loss = torch.sum((output - target) ** 2.0)
+            reconstruction_loss = torch.sum((output - target) ** 2.0)
+            loss = reconstruction_loss + (lamb / 2) * model.get_weight_norm()
             loss.backward()
 
-            train_loss += loss.item()
+
+            train_loss += reconstruction_loss.item()
             optimizer.step()
 
         valid_acc = evaluate(model, zero_train_data, valid_data)
@@ -241,6 +244,34 @@ def main():
     for k in results:
         print(f"k = {k}: accuracy = {results[k]}")
     print(k_best)
+    
+    # --- part (d): retrain at k*, keep the loss history this time ---
+    k_star = 100   # from part (c) sweep above. see ANSWERS.MD for results from tuning
+
+    torch.manual_seed(311)                              # same pattern as the sweep loop
+    best_model = AutoEncoder(num_questions, k_star)
+    train_loss_history, valid_loss_history = train(
+        best_model, lr, lamb, train_matrix, zero_train_matrix, valid_data, num_epoch
+    )
+
+    test_acc = evaluate(best_model, zero_train_matrix, test_data)
+    print(f"k* = {k_star}, test accuracy = {test_acc:.4f}")
+
+    # PLOT
+    epochs = list(range(len(train_loss_history)))
+    plt.plot(epochs, train_loss_history, label="Training")
+    plt.plot(epochs, valid_loss_history, label="Validation")
+    plt.xlabel("Epoch")
+    plt.ylabel("Squared Error Loss")
+    plt.title(f"Objective vs. Epoch (k* = {k_star})")
+    plt.legend()
+    plt.savefig("nn_objective_vs_epoch.png")
+
+    print("Training loss per epoch:", [f"{v:.1f}" for v in train_loss_history])
+    print("Validation loss per epoch:", [f"{v:.1f}" for v in valid_loss_history])
+
+
+
     #####################################################################
     #                       END OF YOUR CODE                            #
     #####################################################################
