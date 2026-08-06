@@ -19,7 +19,7 @@ def load_data(base_path="./data"):
     :return: (zero_train_matrix, train_data, valid_data, test_data)
         WHERE:
         zero_train_matrix: 2D sparse matrix where missing entries are
-        filled with 0.
+        filled with 0. (network's INPUT)
         train_data: 2D sparse matrix
         valid_data: A dictionary {user_id: list,
         user_id: list, is_correct: list}
@@ -34,8 +34,8 @@ def load_data(base_path="./data"):
     # Fill in the missing entries to 0.
     zero_train_matrix[np.isnan(train_matrix)] = 0
     # Change to Float Tensor for PyTorch.
-    zero_train_matrix = torch.FloatTensor(zero_train_matrix)
-    train_matrix = torch.FloatTensor(train_matrix)
+    zero_train_matrix = torch.FloatTensor(zero_train_matrix) # nn's INPUT, NaN replaced by 0
+    train_matrix = torch.FloatTensor(train_matrix) #a mask of zero_train_matrix, NaN left as-is (actual observation of entries)
 
     return zero_train_matrix, train_matrix, valid_data, test_data
 
@@ -50,6 +50,8 @@ class AutoEncoder(nn.Module):
         super(AutoEncoder, self).__init__()
 
         # Define linear functions.
+        # one nn.Linear per layer. this autoencoder has exactly two
+        # g encodes 1774 -> k (the bottleneck), h decodes k -> 1774
         self.g = nn.Linear(num_question, k)
         self.h = nn.Linear(k, num_question)
 
@@ -58,6 +60,7 @@ class AutoEncoder(nn.Module):
 
         :return: float
         """
+        # returns the weight norm  (size of each weight matrix) of EACH layer.
         g_w_norm = torch.norm(self.g.weight, 2) ** 2
         h_w_norm = torch.norm(self.h.weight, 2) ** 2
         return g_w_norm + h_w_norm
@@ -142,6 +145,12 @@ def evaluate(model, train_data, valid_data):
     question_id: list, is_correct: list}
     :return: float
     """
+    # measures accuracy of an already-trained model.
+
+    # runs a user's row throguh the trained model -> user predicted answers output row
+    # reads off predicted prob, threshold it to define correct/false
+    # compare with the actual result from the target question (throw away other questions) from valid set ->
+
     # Tell PyTorch you are evaluating the model.
     model.eval()
 
@@ -152,6 +161,9 @@ def evaluate(model, train_data, valid_data):
         inputs = Variable(train_data[u]).unsqueeze(0)
         output = model(inputs)
 
+        # The model hands you 1774 numbers, a predicted probability for every question, including the ~1500 that student never touched
+        #You care about exactly one of them: the question in the eval pair
+        # So you index at that position and throw the other 1773 away
         guess = output[0][valid_data["question_id"][i]].item() >= 0.5
         if guess == valid_data["is_correct"][i]:
             correct += 1
