@@ -102,6 +102,10 @@ def train(model, lr, lamb, train_data, zero_train_data, valid_data, num_epoch):
     # Tell PyTorch you are training the model.
     model.train()
 
+    # for question 3.2d: collect training loss to plot
+    train_loss_history = [] # one number per epoch
+    valid_loss_history = []
+
     # Define optimizers and loss function.
     optimizer = optim.SGD(model.parameters(), lr=lr)
     num_student = train_data.shape[0]
@@ -127,11 +131,17 @@ def train(model, lr, lamb, train_data, zero_train_data, valid_data, num_epoch):
             optimizer.step()
 
         valid_acc = evaluate(model, zero_train_data, valid_data)
+        valid_loss = squared_error_loss(model, zero_train_data, valid_data)
+
+        train_loss_history.append(train_loss)
+        valid_loss_history.append(valid_loss)
+
         print(
             "Epoch: {} \tTraining Cost: {:.6f}\t " "Valid Acc: {}".format(
                 epoch, train_loss, valid_acc
             )
         )
+    return train_loss_history, valid_loss_history
     #####################################################################
     #                       END OF YOUR CODE                            #
     #####################################################################
@@ -170,6 +180,31 @@ def evaluate(model, train_data, valid_data):
             correct += 1
         total += 1
     return correct / float(total)
+
+# part 3.2d, defining our own validation objective MSE
+# data: the set of val/testing data at hand
+def squared_error_loss(model, train_data, data):
+    """Return sum of (prediction - true_answer)^2 over data's observed entries.
+
+    :param model: Module
+    :param train_data: 2D FloatTensor (pass zero_train_matrix)
+    :param data: dict {user_id, question_id, is_correct}
+    :return: float
+    """
+    model.eval()
+    loss = 0.0
+
+    # loop through each student user
+    for index, user in enumerate(data["user_id"]): # i = index, u = user id
+        inputs = Variable(train_data[user]).unsqueeze(0)
+        output = model(inputs)  # prediction for student's entire row
+
+        question_id = data["question_id"][index]  # get question id for that user
+        prediction = output[0][question_id].item()  # get the predicted outcome for that user for that question id
+        target = data["is_correct"][index]  # the target outcome
+
+        loss += (prediction - target) ** 2
+    return loss
 
 
 def main():
