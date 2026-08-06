@@ -180,18 +180,32 @@ def main():
     # Try out 5 different k and select the best k using the             #
     # validation set.                                                   #
     #####################################################################
+    results = {}
+    num_questions = train_matrix.shape[1]
     # Set model hyperparameters.
-    k = None
-    model = None
+    k_values = [10, 50, 100, 200, 500]  # size of bottleneck.
 
-    # Set optimization hyperparameters.
-    lr = None
-    num_epoch = None
-    lamb = None
+    # Set optimization hyperparameters. 
+    # SEE ANSWERS.MD FOR TUNING RESULTS
+    lr = 0.05 # try lr = {0.001, 0.01, 0.05, 0.1} # learning rate, step size for gradient descent
+    num_epoch = 8 # number of passes over the data. one epoch = one full pass over all 542 students
+    lamb = 0.0  # lambda, regularization strength (penality forb large weights). BIG WEIGHTS => OVERFIT!
 
-    train(model, lr, lamb, train_matrix, zero_train_matrix, valid_data, num_epoch)
-    # Next, evaluate your network on validation/test data
+    for k in k_values:
+        torch.manual_seed(311)  # fix seed so model's weight initialization is constant across runs
+        model = AutoEncoder(num_questions, k)
 
+        train(model, lr, lamb, train_matrix, zero_train_matrix, valid_data, num_epoch)
+
+        # Next, evaluate your network on validation/test data
+        results[k]= evaluate(model, zero_train_matrix, valid_data)
+
+    k_best = max(results, key=results.get)
+    
+    print(f"\nlr={lr},num_epoch={num_epoch}, lamb={lamb}")
+    for k in results:
+        print(f"k = {k}: accuracy = {results[k]}")
+    print(k_best)
     #####################################################################
     #                       END OF YOUR CODE                            #
     #####################################################################
