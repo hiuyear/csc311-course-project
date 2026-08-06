@@ -1,0 +1,13 @@
+# Local-only notes, specs, and scratch work
+private/
+tasks/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
