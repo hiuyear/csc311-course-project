@@ -245,7 +245,7 @@ def main():
         print(f"k = {k}: accuracy = {results[k]}")
     print(k_best)
     
-    # --- part (d): retrain at k*, keep the loss history this time ---
+    # part (d): retrain at k*, keep the loss history this time ---
     k_star = 100   # from part (c) sweep above. see ANSWERS.MD for results from tuning
 
     torch.manual_seed(311)                              # same pattern as the sweep loop
@@ -270,6 +270,23 @@ def main():
     print("Training loss per epoch:", [f"{v:.1f}" for v in train_loss_history])
     print("Validation loss per epoch:", [f"{v:.1f}" for v in valid_loss_history])
 
+    # part 3.2e, tune lambda
+    lambdas = [0.001, 0.01, 0.1, 1.0]
+    lamb_results = {}
+
+    for lamb_val in lambdas:
+        torch.manual_seed(311)
+        model = AutoEncoder(num_questions, k_star)
+        train(model, lr, lamb_val, train_matrix, zero_train_matrix, valid_data, num_epoch)
+        lamb_results[lamb_val] = {
+            "valid_acc": evaluate(model, zero_train_matrix, valid_data),
+            "test_acc": evaluate(model, zero_train_matrix, test_data),
+        }
+        print(f"lambda = {lamb_val}: {lamb_results[lamb_val]}")
+
+    # part 3.2e, pick lambda and report final validation and test accuracy
+    lambda_star = max(lamb_results, key = lambda l: lamb_results[l]["valid_acc"])
+    print (f"lambda star: {lambda_star}, {lamb_results[lambda_star]}")
 
 
     #####################################################################
