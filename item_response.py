@@ -5,6 +5,9 @@ from utils import (
     load_train_sparse,
 )
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 
 def sigmoid(x):
@@ -28,6 +31,11 @@ def neg_log_likelihood(data, theta, beta):
     # Implement the function as described in the docstring.             #
     #####################################################################
     log_lklihood = 0.0
+    for i, q in enumerate(data["question_id"]):
+        u = data["user_id"][i]
+        c = data["is_correct"][i]
+        x = theta[u] - beta[q]
+        log_lklihood += c * x - np.log(1 + np.exp(x))
     #####################################################################
     #                       END OF YOUR CODE                            #
     #####################################################################
@@ -52,12 +60,18 @@ def update_theta_beta(data, lr, theta, beta):
     :return: tuple of vectors
     """
     #####################################################################
-    # TODO:                                                             #
-    # Implement the function as described in the docstring.             #
-    #####################################################################
-    pass
-    #####################################################################
-    #                       END OF YOUR CODE                            #
+    # Gradient of log-likelihood: d/dtheta_i = sum_j [c_ij - sigma(theta_i - beta_j)]
+    # d/dbeta_j = sum_i [sigma(theta_i - beta_j) - c_ij]
+    d_theta = np.zeros_like(theta)
+    d_beta = np.zeros_like(beta)
+    for i, q in enumerate(data["question_id"]):
+        u = data["user_id"][i]
+        c = data["is_correct"][i]
+        sig = sigmoid(theta[u] - beta[q])
+        d_theta[u] += c - sig
+        d_beta[q]  += sig - c
+    theta += lr * d_theta
+    beta  += lr * d_beta
     #####################################################################
     return theta, beta
 
@@ -76,20 +90,27 @@ def irt(data, val_data, lr, iterations):
     :return: (theta, beta, val_acc_lst)
     """
     # TODO: Initialize theta and beta.
-    theta = None
-    beta = None
+    num_users     = max(data["user_id"]) + 1
+    num_questions = max(data["question_id"]) + 1
+    theta = np.zeros(num_users)
+    beta  = np.zeros(num_questions)
 
-    val_acc_lst = []
+    val_acc_lst  = []
+    train_nll_lst = []
+    val_nll_lst   = []
 
     for i in range(iterations):
-        neg_lld = neg_log_likelihood(data, theta=theta, beta=beta)
+        neg_lld     = neg_log_likelihood(data, theta=theta, beta=beta)
+        val_neg_lld = neg_log_likelihood(val_data, theta=theta, beta=beta)
         score = evaluate(data=val_data, theta=theta, beta=beta)
         val_acc_lst.append(score)
-        print("NLLK: {} \t Score: {}".format(neg_lld, score))
+        train_nll_lst.append(-neg_lld)
+        val_nll_lst.append(-val_neg_lld)
+        print("Iter: {}\tTrain NLL: {:.4f}\tVal NLL: {:.4f}\tVal Acc: {:.4f}".format(
+            i, neg_lld, val_neg_lld, score))
         theta, beta = update_theta_beta(data, lr, theta, beta)
 
-    # TODO: You may change the return values to achieve what you want.
-    return theta, beta, val_acc_lst
+    return theta, beta, val_acc_lst, train_nll_lst, val_nll_lst
 
 
 def evaluate(data, theta, beta):
@@ -118,22 +139,54 @@ def main():
     test_data = load_public_test_csv("./data")
 
     #####################################################################
-    # TODO:                                                             #
-    # Tune learning rate and number of iterations. With the implemented #
-    # code, report the validation and test accuracy.                    #
-    #####################################################################
-    pass
-    #####################################################################
-    #                       END OF YOUR CODE                            #
+    # (b)/(c) Train and evaluate
+    lr         = 0.01
+    iterations = 50
+
+    theta, beta, val_acc_lst, train_nll_lst, val_nll_lst = irt(
+        train_data, val_data, lr, iterations
+    )
+
+    val_acc  = evaluate(val_data,  theta, beta)
+    test_acc = evaluate(test_data, theta, beta)
+    print("\nFinal Val  Acc: {:.4f}".format(val_acc))
+    print("Final Test Acc: {:.4f}".format(test_acc))
+
+    # Training curve: log-likelihood vs iteration
+    iters = list(range(1, iterations + 1))
+    plt.figure(figsize=(7, 4))
+    plt.plot(iters, train_nll_lst, label="Train log-likelihood")
+    plt.plot(iters, val_nll_lst,   label="Validation log-likelihood")
+    plt.xlabel("Iteration")
+    plt.ylabel("Log-likelihood")
+    plt.title("IRT Training Curve (lr={}, iterations={})".format(lr, iterations))
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig("irt_training_curve.png", dpi=200)
+    plt.close()
+    print("Saved irt_training_curve.png")
     #####################################################################
 
     #####################################################################
-    # TODO:                                                             #
-    # Implement part (d)                                                #
-    #####################################################################
-    pass
-    #####################################################################
-    #                       END OF YOUR CODE                            #
+    # (d) Probability curves for three selected questions
+    j1, j2, j3 = 0, 100, 500   # questions with spread-out difficulties
+    theta_range = np.linspace(-5, 5, 300)
+
+    plt.figure(figsize=(7, 4))
+    for j, label in [(j1, "j={} (β={:.2f})".format(j1, beta[j1])),
+                     (j2, "j={} (β={:.2f})".format(j2, beta[j2])),
+                     (j3, "j={} (β={:.2f})".format(j3, beta[j3]))]:
+        plt.plot(theta_range, sigmoid(theta_range - beta[j]), label=label)
+    plt.xlabel("Student ability θ")
+    plt.ylabel("P(correct)")
+    plt.title("IRT: P(correct) vs θ for three questions")
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig("irt_probability_curves.png", dpi=200)
+    plt.close()
+    print("Saved irt_probability_curves.png")
     #####################################################################
 
 
