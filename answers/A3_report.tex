@@ -1,0 +1,156 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+
+\title{CSC311 Final Project: Part A3, Neural Networks}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{A3(a): Differences Between ALS and Neural Networks}
+
+At least three differences between ALS (matrix factorization) and the autoencoder neural network:
+
+\begin{enumerate}
+  \item \textbf{Linear versus nonlinear.} ALS predicts a rating using a simple dot product of two learned vectors, a user vector and an item vector. This is a linear operation. The autoencoder passes the input through two sigmoid functions, so it can learn curved, nonlinear relationships between questions instead of a straight line combination.
+
+  \item \textbf{How training works.} ALS trains by alternating: fix the item vectors and solve for the user vectors, then fix the user vectors and solve for the item vectors, back and forth. The autoencoder trains all of its weights, both layers, at the same time, in one process, using backpropagation and gradient descent.
+
+  \item \textbf{What is actually learned.} ALS learns a separate fixed vector for every student. That vector only means something for students who were already present in the training data. The autoencoder instead learns one shared function, the two weight matrices, that takes any student's answer vector as input and produces a prediction. It can therefore be applied to a new student it has never seen before, as long as some of their answers are available.
+
+  \item \textbf{How the model size scales.} In ALS, the number of parameters grows with both the number of students and the number of questions, since every student and every question gets its own vector. In the autoencoder, the number of parameters depends only on the number of questions and the chosen bottleneck size $k$, not on how many students are in the dataset.
+\end{enumerate}
+
+\section*{A3(b): Autoencoder Forward Pass}
+
+The \texttt{AutoEncoder.forward} method was implemented following the model definition
+\[
+f(v;\theta) = h\big(W^{(2)} g(W^{(1)} v + b^{(1)}) + b^{(2)}\big),
+\]
+with $g$ and $h$ both taken to be the sigmoid function, as specified.
+
+\section*{A3(c): Selecting the Latent Dimension $k^*$}
+
+\subsection*{Tuning the learning rate}
+
+Before sweeping over $k$, the learning rate was tuned with $k$ fixed at 50 and the number of epochs fixed at 15, since a poorly chosen learning rate would make every value of $k$ look equally mediocre and any resulting choice of $k^*$ would be unreliable. Table \ref{tab:lr-pilot} shows the final validation accuracy obtained for each learning rate tried.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cc}
+\toprule
+Learning rate & Final validation accuracy (epoch 15) \\
+\midrule
+0.001 & 0.6205 \\
+0.01  & 0.6654 \\
+0.05  & 0.6780 \\
+0.1   & 0.6661 \\
+\bottomrule
+\end{tabular}
+\caption{Validation accuracy after 15 epochs of training at $k=50$, for four candidate learning rates.}
+\label{tab:lr-pilot}
+\end{table}
+
+At learning rates of 0.001 and 0.01, the training cost was still clearly decreasing at the final epoch, meaning training had not converged within the given budget. At a learning rate of 0.05, validation accuracy peaked around epoch 8 to 9 before beginning to decline, which is the signature of overfitting: training cost kept falling while validation accuracy stopped improving. A learning rate of 0.1 showed the same pattern earlier and more severely. Based on this, a learning rate of 0.05 was selected, together with 8 training epochs, since this landed close to where validation accuracy peaked for this pilot run rather than training past it.
+
+\subsection*{Sweeping $k$}
+
+With the learning rate and epoch count fixed, all five values of $k$ were trained under identical conditions (same random seed for weight initialization, so that differences in accuracy reflect the effect of $k$ rather than initialization luck). Table \ref{tab:k-sweep} reports the final validation accuracy for each $k$.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cc}
+\toprule
+$k$ & Validation accuracy \\
+\midrule
+10  & 0.6737 \\
+50  & 0.6795 \\
+\textbf{100} & \textbf{0.6809} \\
+200 & 0.6771 \\
+500 & 0.6662 \\
+\bottomrule
+\end{tabular}
+\caption{Validation accuracy after 8 epochs of training (learning rate 0.05) for each candidate latent dimension $k$.}
+\label{tab:k-sweep}
+\end{table}
+
+Accuracy rises from $k=10$ to $k=100$, then falls at $k=200$ and drops further at $k=500$. This is consistent with the usual bias-variance tradeoff: too little capacity at small $k$ limits how much variety in student behaviour the model can represent, while too much capacity at large $k$, relative to only 542 students in the training set, allows the model to fit noise rather than signal. The selected latent dimension is $k^*=100$.
+
+\section*{A3(d): Training and Validation Objective versus Epoch}
+
+Figure \ref{fig:objective} shows the training and validation squared error objective as a function of epoch, at $k^*=100$, with a learning rate of 0.05 and no regularization.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{nn_objective_vs_epoch.png}
+  \caption{Training and validation squared error objective versus epoch at $k^*=100$.}
+  \label{fig:objective}
+\end{figure}
+
+The validation curve appears visually compressed relative to the training curve. This is because the two curves are on different absolute scales: the training objective sums squared error over roughly 57{,}000 observed training entries, while the validation objective sums over only about 7{,}000 validation pairs, so the validation curve is naturally about eight times smaller in magnitude even though it follows a similar downward trend. Table \ref{tab:objective} lists the per-epoch values underlying the figure.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ccc}
+\toprule
+Epoch & Training objective & Validation objective \\
+\midrule
+0 & 13446.7 & 1617.3 \\
+1 & 12393.0 & 1567.1 \\
+2 & 11603.8 & 1520.8 \\
+3 & 10863.0 & 1484.8 \\
+4 & 10170.6 & 1461.9 \\
+5 & 9509.0  & 1449.7 \\
+6 & 8859.5  & 1443.7 \\
+7 & 8214.0  & 1443.1 \\
+\bottomrule
+\end{tabular}
+\caption{Training and validation objective (sum of squared error) at each epoch, $k^*=100$.}
+\label{tab:objective}
+\end{table}
+
+Training loss decreases steadily throughout training. Validation loss also decreases throughout, but with sharply diminishing returns, nearly plateauing by the final epoch (the drop from epoch 6 to epoch 7 is only 0.6, compared to a drop of 50.2 from epoch 0 to epoch 1). This indicates the model is approaching, but has not yet crossed into, overfitting at $k^*=100$ with 8 training epochs.
+
+The final test accuracy at $k^*=100$ is $0.6805$, which closely matches the final validation accuracy of $0.6809$, confirming that the validation set is a reliable proxy for generalization performance.
+
+\section*{A3(e): L2 Regularization}
+
+The training objective was modified to include an L2 penalty on the weights,
+\[
+\min_\theta \sum_{v \in S} \lVert v - f(v;\theta) \rVert_2^2 + \frac{\lambda}{2}\left(\lVert W^{(1)} \rVert_F^2 + \lVert W^{(2)} \rVert_F^2\right),
+\]
+using \texttt{get\_weight\_norm} to compute the Frobenius norm term. Using $k^*=100$ and the same learning rate and epoch count selected in part (d), the regularization strength was swept over $\lambda \in \{0.001, 0.01, 0.1, 1\}$. Table \ref{tab:lambda-sweep} reports the resulting validation and test accuracy for each value.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ccc}
+\toprule
+$\lambda$ & Validation accuracy & Test accuracy \\
+\midrule
+\textbf{0.001} & \textbf{0.6801} & \textbf{0.6830} \\
+0.01  & 0.6678 & 0.6732 \\
+0.1   & 0.6238 & 0.6215 \\
+1.0   & 0.6205 & 0.6215 \\
+\bottomrule
+\end{tabular}
+\caption{Validation and test accuracy at $k^*=100$ for each regularization strength $\lambda$.}
+\label{tab:lambda-sweep}
+\end{table}
+
+The chosen regularization strength is $\lambda^*=0.001$, which gives the highest validation accuracy among the four values tried.
+
+\subsection*{Does regularization help?}
+
+No, the model does not perform meaningfully better with the regularization penalty. Compared to the unregularized baseline from part (d), no penalty at all, validation accuracy 0.6809 and test accuracy 0.6805, the regularized model at $\lambda^*=0.001$ achieves validation accuracy 0.6801 and test accuracy 0.6830. Both differences are small enough to be within the noise expected from run to run variation, rather than a clear improvement.
+
+The pattern across $\lambda$ values is monotonic and unambiguous: every increase in $\lambda$ makes both validation and test accuracy worse, with the weakest penalty tried, $\lambda=0.001$, performing best, and the strongest penalty tried, $\lambda=1$, performing worst, dropping validation accuracy by about six percentage points (from 0.6809 to 0.6205) and test accuracy by about five to six percentage points (from 0.6805 to 0.6215) relative to baseline. If regularization were correcting real overfitting, the expected pattern would be the opposite: accuracy rising as $\lambda$ grows from 0, peaking at some intermediate value, then falling once the penalty becomes too aggressive. No such peak appears; the curve only goes down.
+
+This is consistent with part (d): validation loss was still decreasing at the final epoch rather than rising, indicating the model had not yet begun to overfit within this training budget. With no overfitting present to correct, the L2 penalty only constrained the model's capacity to fit the data, producing progressively worse performance as $\lambda$ increased rather than better generalization.
+
+\end{document}
