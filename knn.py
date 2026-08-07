@@ -40,12 +40,14 @@ def knn_impute_by_item(matrix, valid_data, k):
     :param k: int
     :return: float
     """
-    # Transpose to treat questions as "samples" for KNN imputation,
-    # then transpose back so we can evaluate by (user_id, question_id).
-    nbrs = KNNImputer(n_neighbors=k)
-    mat = nbrs.fit_transform(matrix.T).T
-    acc = sparse_matrix_evaluate(valid_data, mat)
-    print("Validation Accuracy: {}".format(acc))
+    #####################################################################
+    # TODO:                                                             #
+    # Implement the function as described in the docstring.             #
+    #####################################################################
+    acc = None
+    #####################################################################
+    #                       END OF YOUR CODE                            #
+    #####################################################################
     return acc
 
 
@@ -59,52 +61,16 @@ def main():
     print("Shape of sparse matrix:")
     print(sparse_matrix.shape)
 
-    k_values = [1, 6, 11, 16, 21, 26]
-
-    # User-based collaborative filtering.
-    user_val_acc = []
-    for k in k_values:
-        print("User-based CF, k={}".format(k))
-        acc = knn_impute_by_user(sparse_matrix, val_data, k)
-        user_val_acc.append(acc)
-
-    best_user_idx = int(np.argmax(user_val_acc))
-    best_user_k = k_values[best_user_idx]
-    print("Best user-based k*: {}".format(best_user_k))
-
-    user_nbrs = KNNImputer(n_neighbors=best_user_k)
-    user_mat = user_nbrs.fit_transform(sparse_matrix)
-    user_test_acc = sparse_matrix_evaluate(test_data, user_mat)
-    print("User-based test accuracy: {}".format(user_test_acc))
-
-    # Item-based collaborative filtering.
-    item_val_acc = []
-    for k in k_values:
-        print("Item-based CF, k={}".format(k))
-        acc = knn_impute_by_item(sparse_matrix, val_data, k)
-        item_val_acc.append(acc)
-
-    best_item_idx = int(np.argmax(item_val_acc))
-    best_item_k = k_values[best_item_idx]
-    print("Best item-based k*: {}".format(best_item_k))
-
-    item_nbrs = KNNImputer(n_neighbors=best_item_k)
-    item_mat = item_nbrs.fit_transform(sparse_matrix.T).T
-    item_test_acc = sparse_matrix_evaluate(test_data, item_mat)
-    print("Item-based test accuracy: {}".format(item_test_acc))
-
-    # Plot validation accuracy vs k for both methods.
-    plt.figure(figsize=(8, 5))
-    plt.plot(k_values, user_val_acc, marker="o", label="User-based CF")
-    plt.plot(k_values, item_val_acc, marker="s", label="Item-based CF")
-    plt.xlabel("k")
-    plt.ylabel("Validation Accuracy")
-    plt.title("Validation Accuracy vs k")
-    plt.grid(True, alpha=0.3)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig("knn_validation_accuracy.png", dpi=200)
-    plt.show()
+    #####################################################################
+    # TODO:                                                             #
+    # Compute the validation accuracy for each k. Then pick k* with     #
+    # the best performance and report the test accuracy with the        #
+    # chosen k*.                                                        #
+    #####################################################################
+    pass
+    #####################################################################
+    #                       END OF YOUR CODE                            #
+    #####################################################################
 
 
 if __name__ == "__main__":
